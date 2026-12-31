@@ -1,0 +1,56 @@
+
+-- KIN-SHOP V2
+-- Fondations : boutiques, employés et clients
+
+create extension if not exists pgcrypto;
+
+create type public.shop_role as enum (
+  'owner',
+  'manager',
+  'cashier'
+);
+
+create type public.currency_code as enum (
+  'CDF',
+  'USD'
+);
+
+create table public.shops (
+  id uuid primary key default gen_random_uuid(),
+  name text not null check (length(trim(name)) >= 2),
+  phone text,
+  address text,
+  default_currency public.currency_code not null default 'CDF',
+  created_at timestamptz not null default now()
+);
+
+create table public.shop_users (
+  id uuid primary key references auth.users(id) on delete cascade,
+  shop_id uuid not null references public.shops(id) on delete cascade,
+  full_name text not null,
+  role public.shop_role not null default 'cashier',
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  unique (shop_id, id)
+);
+
+create table public.customers (
+  id uuid primary key default gen_random_uuid(),
+  shop_id uuid not null references public.shops(id) on delete restrict,
+  name text not null check (length(trim(name)) >= 2),
+  phone text,
+  notes text,
+  created_at timestamptz not null default now(),
+  unique (shop_id, id)
+);
+
+-- Activer la sécurité RLS
+alter table public.shops enable row level security;
+alter table public.shop_users enable row level security;
+alter table public.customers enable row level security;
+
+-- Empêcher les accès directs tant que les politiques
+-- de sécurité détaillées ne sont pas installées.
+revoke all on public.shops from anon, authenticated;
+revoke all on public.shop_users from anon, authenticated;
+revoke all on public.customers from anon, authenticated;
